@@ -1,0 +1,203 @@
+---
+title: "Gun Control Opions and Effects Dashboard"
+output: 
+  flexdashboard::flex_dashboard:
+    orientation: rows
+    vertical_layout: fill
+    theme: sandstone
+    runtime: shiny
+---
+
+```{r setup, include=FALSE}
+library(flexdashboard)
+library(tidyverse)
+ANES_Survey <- read.csv("anes_timeseries_dash.csv")
+data_year_deaths <- read.csv("data-2EPmL.csv") 
+library(shinythemes)
+library(shiny)
+library(plotly)
+library(shinydashboard)
+library(rsconnect)
+rsconnect::deployApp(appDir = "C:/Users/Diego Sanchez/OneDrive/Desktop/r projects/Fall 2024 R projects/Dashboard")
+```
+
+Page 1{data-orientation=rows}
+===================================== 
+
+Column {data-height=350}
+-----------------------------------------------------------------------
+
+### Chart of Deaths from Gun Violance 
+
+```{r}
+firearm_deaths <- data_year_deaths %>% rename(Firearm_deaths = Firearm.deaths..People.)
+firearm_deaths <- firearm_deaths %>% filter(Years >= 2000)
+                                            
+
+ggplot(firearm_deaths, aes(x = Years, y = Firearm_deaths)) + 
+  geom_area(fill = "darkblue", alpha = 0.6, color = "white", size = 1.2) +
+  labs(
+    title = "Firearm Deaths from 2000-2020",
+    x = "Year", 
+    y = "Firearm Deaths"
+  )
+```
+
+
+### Opinions on Gun Control
+
+```{r}
+filtered_data_2 <- ANES_Survey %>%
+  filter( VCF9238 %in% c(1, 2, 3, 8, 9)) %>%  
+  group_by(VCF0004, VCF9238) %>%  
+  summarize(Count = n(), .groups = 'drop')  
+
+ggplot(filtered_data_2, aes(x = factor(VCF0004), y = Count, group = VCF9238, color = factor(VCF9238))) +
+  geom_line() + 
+  geom_point() +
+  labs(title = "Attitudes Toward Gun Control by Year",
+       x = "Year",
+       y = "Count") + 
+  scale_color_manual(name = "Gun Control Attitude", 
+                     values = c("1" = "blue",   
+                                "2" = "violet",   
+                                "3" = "lightgreen"),  
+                     labels = c("1" = "More Difficult", 
+                                "2" = "Keep Same", 
+                                "3" = "Make Easier")) +  
+  theme_light() +  
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) 
+```
+
+
+
+
+Column {data-height=400}
+-----------------------------------------------------------------------
+
+### Income Group Effects on Gun Control Opinions
+
+```{r}
+cleaned_data <- ANES_Survey %>%
+  filter(!is.na(VCF0114) & !is.na(VCF9238) & VCF9238 %in% c(1, 2, 3, 8, 9)) %>% 
+  mutate(Income_Category = case_when(
+    VCF0114 <= quantile(VCF0114, 0.16, na.rm = TRUE) ~ "0-16",
+    VCF0114 <= quantile(VCF0114, 0.33, na.rm = TRUE) ~ "17-33",
+    VCF0114 <= quantile(VCF0114, 0.67, na.rm = TRUE) ~ "34-67",
+    VCF0114 <= quantile(VCF0114, 0.95, na.rm = TRUE) ~ "68-95",
+    TRUE ~ "96 to 100"
+  ))
+
+ggplot(cleaned_data, aes(x = Income_Category, fill = factor(VCF9238))) +
+  geom_bar(position = "dodge") +
+  labs(title = "Income Distribution by Gun Control Attitudes",
+       x = "Income Categories by Percentile",
+       y = "Respondent Count",
+       fill = "Gun Control Attitude") +
+  theme_minimal() +
+  scale_fill_manual(values = c("darkblue", "orange", "green"),
+                    labels = c("1. More Difficult", "2. Keep Same", "3. Make Easier")) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+```
+
+
+
+
+### Gendered Effects on Gun Control Opinions
+
+```{r}
+ANES_Survey_2 <- ANES_Survey %>%
+  filter(VCF0104 != 3) %>%  
+  mutate(VCF0104_recoded = case_when(
+    VCF0104 == 1 ~ "Male",
+    VCF0104 == 2 ~ "Female",
+    TRUE ~ NA_character_  
+  ))
+
+ANES_Survey_2 <- ANES_Survey_2 %>%
+  filter(VCF0104_recoded != "Other") %>%  
+  mutate(GC_Attitudes = recode(VCF9238,
+                          "1" = "More Difficult", 
+                          "2" = "Keep Same", 
+                          "3" = "Make Easier")) %>%
+  filter(!is.na(GC_Attitudes)) 
+
+ggplot(ANES_Survey_2, aes(x = GC_Attitudes, fill = VCF0104_recoded)) +  
+  geom_bar(stat = "count", position = "stack", color = "black") +  
+  labs(
+    title = "Gun Control Attitudes by Gender",
+    x = "Gun Control Attitudes",
+    y = "Count",
+    fill = "Gender"
+  ) +
+  theme_minimal(base_size = 15) +
+  scale_fill_brewer(palette = "Set1")
+```
+
+Page 2{data-orientation=rows}
+=================
+Column {data-height=400}
+-----------------------------------------------------------------------
+
+### Political Ideology Effect on Gun Control Opinions
+
+```{r}
+ui <- dashboardPage(
+  dashboardHeader(title = "Gun Control Attitudes"),
+  
+  dashboardSidebar(
+    sidebarMenu(
+      radioButtons("gunControlStance", 
+                   "Select Gun Control Stance:", 
+                   choices = c("More Difficult" = "More Difficult", 
+                               "Keep Same" = "Keep Same", 
+                               "Make Easier" = "Make Easier"),
+                   selected = "More Difficult")
+    )
+  ),
+  
+  dashboardBody(
+    fluidRow(
+      box(title = "Political Ideology and Gun Control Attitudes",
+          status = "primary", 
+          solidHeader = TRUE, 
+          width = 12,
+          plotOutput("interactivePlot"))
+    )
+  )
+)    
+
+server <- function(input, output) {
+  
+  filtered_data <- reactive({
+    ANES_Survey %>%
+      mutate(ANES_Survey_PGC = factor(VCF0301, 
+                                      levels = 1:7, 
+                                      labels = c("Strong Democrat", "Weak Democrat", 
+                                                 "Independent Democrat", "Independent-Independent", 
+                                                 "Independent Republican", "Weak Republican", 
+                                                 "Strong Republican")),
+             Gun_Control_Stance = case_when(
+               VCF9238 == 1 ~ "More Difficult",
+               VCF9238 == 2 ~ "Keep Same",
+               VCF9238 == 3 ~ "Make Easier"
+             )) %>%
+      filter(Gun_Control_Stance == input$gunControlStance,
+             VCF0004 >= 2000, !is.na(ANES_Survey_PGC))
+  })
+  
+  output$interactivePlot <- renderPlot({
+    ggplot(filtered_data(), aes(x = VCF0004, fill = ANES_Survey_PGC)) +
+      geom_density(alpha = 0.6, adjust = 1.5, position = "identity") +  
+      labs(x = "Year", y = "Density", 
+           title = paste("Political Ideology Related to", input$gunControlStance)) +
+      theme_minimal() +
+      theme(legend.title = element_blank(),
+            strip.text = element_text(size = 12, face = "bold"))
+  })
+}
+
+shinyApp(ui = ui, server = server)
+
+```

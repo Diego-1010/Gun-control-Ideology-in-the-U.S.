@@ -1,0 +1,363 @@
+---
+title: "Data_Viz_Final_DS"
+author: "Diego Sanchez"
+format: html
+editor: visual
+execute:
+ echo: false      
+ warning: false  
+ message: false 
+---
+
+
+
+# Introduction  
+
+Violence has been a rising issue in America throughout all states, and many policymakers take a variety of approaches to address this problem. The research topic in this paper is how income affects a person's perspective on whether they want more or fewer restrictions on buying guns. Specifically, firearm violence has been on the rise within the last 20 years, with an especially high increase from 2016 having 38,000 deaths in 2020 and 45,000 also in 2021 a 48,000 sharp increase, according to the USAFacts website. Even with the COVID-19 pandemic limiting movement, deaths have only continued to spike, and policymakers must address these issues. The current trajectory shows an increase in the amount of violence in the years to come. The issue of gun violence is not merely isolated to one area of the US. Instead, it is a country-wide problem. However, deterring gun violence can make it very difficult to pinpoint the causes of violence. Perhaps one way of addressing this is by looking at communities that are very pro-gun firearms to see what groups of people have an affinity for firearms. Determining this can help show public opinions on gun control. Knowing this public opinion can help better design targeted policy, aiding political influence, better evidence-based policy, and more. This will also aid in the political feasibility of passing the policy as well as observing if there is a consensus amongst certain groups to strengthen or weaken gun control. 
+There has been limited research into the specific topic of income groups and their effects on gun control opinions. Primarily, the research focuses on racial groups and those most affected by gun violence. This project will look at voters and their views on gun control and compare what affects someone's gun control opinions. There will also be a specific focus on comparing opinions to gun violence statistics and looking at the effects of income groups. Specifically looking at those with higher income who may have more political influence than other income groups.   In order to determine people's opinions on gun control regulations, this project will use the American National Election Studies(ANES). The ANES began in 1948 and captured every election cycle, asking a series of questions asking voters about their attitudes and opinions on political questions pre and post elections. These questions can range from demographic questions such as age, race, number of children, etc. As well as political questions, opinions on the president  and other controversial questions.  There is specifically a question, "Should The Government Make It More Difficult Or Easier To Buy A Gun, Or Should The Rules Stay The Same As They Are Now?" With this question, the option for participants to select "More Difficult," "Keep These Rules About The Same," or "Make It Easier." This question was asked of survey takers in 2000. The timeline is beneficial to see more recent trends to gain insight into how there have been changes or lack thereof in the US. The other major factor is the 7 point ideology scale meant to show voters political leanings which is important when it comes to conventional issues such as gun control. The benefit of using the ANES is there is a diverse amount of voters who are more than likely politically active. 
+From USAFacts, I will use their statistics on firearm deaths throughout the US, including both suicides and homicides. The time period examined will be the same as the ANES gun control survey question 2000-2020. While crime in general fell in 2020, violent crime and homicides grew in 2020, which shows a concerning trend in the amount of deaths. This highlights the need for policymakers to examine this topic further. Also, take note that suicides are included in these statistics while distinct from gun violence needing a different policy solution. This does give credence to gun control opinions. Also this data is meant to show current and projected trends of gun violence in the US to contextualize voters' opinions.
+The Initial question and topic under investigation is meant to gain insight into voters specific gun control attitudes and if any demographic or political factors influence these opinions. This will help decision makers make initial target populations but also understand what the public believes should happen(more or less gun control) and who to target in order to appeal to making changes. Clearly with a problem and rising death rates something needs to be done however with this very conversational topic careful consideration is needed not to upset a section of citizens.  
+
+
+
+```{r, echo=FALSE, output=FALSE, warning=FALSE}
+
+ANES_Survey <- read.csv("anes_timeseries_cdf_csv_20220916.csv")
+data_year_deaths <- read.csv("data-2EPmL.csv") 
+library(tidyverse)
+library(lubridate)
+
+```
+## Visualization 
+
+# Firearm Deaths Amount
+
+```{r, echo=FALSE, output=TRUE, message=FALSE, warning=FALSE}
+
+
+firearm_deaths <- data_year_deaths %>% rename(Firearm_deaths = Firearm.deaths..People.)
+firearm_deaths <- firearm_deaths %>% filter(Years >= 2000)
+                                            
+
+ggplot(firearm_deaths, aes(x = Years, y = Firearm_deaths)) + 
+  geom_area(fill = "darkblue", alpha = 0.6, color = "white", size = 1.2) +
+  labs(
+    title = "Firearm Deaths from 2000-2020",
+    x = "Year", 
+    y = "Firearm Deaths"
+  )
+
+```
+From 2000 till 2020, firearm-related deaths increased, and firearm reactions have become more and more of a pressing issue. One area when related to firearm-related deaths that is not widely studied is how opinions on gun restriction options are affected by someone's economic status/class. What are some demographic factors that can also help to explain the phenomenon? 
+
+# General Gun Control Attidsues
+
+```{r, echo=FALSE, output=TRUE, message=FALSE, warning=FALSE}
+filtered_data_2 <- ANES_Survey %>%
+  filter( VCF9238 %in% c(1, 2, 3, 8, 9)) %>%  
+  group_by(VCF0004, VCF9238) %>%  
+  summarize(Count = n(), .groups = 'drop')  
+
+ggplot(filtered_data_2, aes(x = factor(VCF0004), y = Count, group = VCF9238, color = factor(VCF9238))) +
+  geom_line() + 
+  geom_point() +
+  labs(title = "Attitudes Toward Gun Control by Year",
+       x = "Year",
+       y = "Count") + 
+  scale_color_manual(name = "Gun Control Attitude", 
+                     values = c("1" = "blue",   
+                                "2" = "violet",   
+                                "3" = "lightgreen"),  
+                     labels = c("1" = "More Difficult", 
+                                "2" = "Keep Same", 
+                                "3" = "Make Easier")) +  
+  theme_light() +  
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) 
+```
+This chart is meant to show the overall gun control attitudes of voters. We clearly see that overall, keeping gun control the same and making gun control more difficult stays relatively close up until 2012. after 2012, there is more fallibility towards making gun control more difficult. The rate of voters wanting to make gun control easier stays relatively the same throughout the time period. This gives context that most people's gun control opinions generally do not change very much, even with higher death rates.
+ 
+
+# Income Group summary 
+```{r, echo=FALSE, output=TRUE, message=FALSE, warning=FALSE}
+cleaned_data <- ANES_Survey %>%
+  filter(!is.na(VCF0114) & !is.na(VCF9238) & VCF9238 %in% c(1, 2, 3, 8, 9)) %>% 
+  mutate(Income_Category = case_when(
+    VCF0114 <= quantile(VCF0114, 0.16, na.rm = TRUE) ~ "0-16",
+    VCF0114 <= quantile(VCF0114, 0.33, na.rm = TRUE) ~ "17-33",
+    VCF0114 <= quantile(VCF0114, 0.67, na.rm = TRUE) ~ "34-67",
+    VCF0114 <= quantile(VCF0114, 0.95, na.rm = TRUE) ~ "68-95",
+    TRUE ~ "96 to 100"
+  ))
+
+ggplot(cleaned_data, aes(x = Income_Category, fill = factor(VCF9238))) +
+  geom_bar(position = "dodge") +
+  labs(title = "Income Distribution by Gun Control Attitudes",
+       x = "Income Categories by Percentile",
+       y = "Respondent Count",
+       fill = "Gun Control Attitude") +
+  theme_minimal() +
+  scale_fill_manual(values = c("darkblue", "orange", "green"),
+                    labels = c("1. More Difficult", "2. Keep Same", "3. Make Easier")) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+```
+
+The figure above shows the relationship between income groups and their effects on opinions on gun control attitudes. Income by groups is labeled at the bottom, and income groups are sorted as they are in the ANES by the percent income of each group. The legend highlights the attitudes of the group toward gun control. The count is the number of group members who answered a certain way. Generally, all groups want more restrictions or have the same gun control restriction regardless of income group. No group, in general, wants to make gun restrictions easier. The conclusion shown in the graph is that, purely from looking at income, the income group does not affect gun control perceptions.
+
+
+# Among White Respondents 
+```{r, echo=FALSE, output=TRUE, message=FALSE, warning=FALSE}
+filtered_data <- ANES_Survey %>%
+  filter(VCF0071c == 1,  
+         VCF9238 %in% c(1, 2, 3, 8, 9)) %>%  
+  group_by(VCF0004, VCF9238) %>% 
+  summarize(Count = n(), .groups = 'drop')
+
+ggplot(filtered_data, aes(x = factor(VCF0004), y = Count, group = VCF9238, color = factor(VCF9238))) +
+  geom_line() +
+  geom_point() +
+  labs(title = "Gun Control Attitudes among White Respondents",
+       x = "Year",
+       y = "Count") +
+  scale_color_manual(name = "Gun Control Attitude", 
+                     values = c("1" = "darkblue", 
+                                "2" = "darkred", 
+                                "3" = "darkgreen"),  # Define specific colors
+                     labels = c("1" = "More Difficult", 
+                                "2" = "Keep Same", 
+                                "3" = "Make Easier")) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+The main part of this graph to keep in mind is that there is a low number of respondents that reported their race, especially past 2008, so all conclusions should be considered, not definitive. However, an increasing trend essay in 2012 is that both gun control attitudes are more difficult and keep same are the same amount of respondents with a sample size of 500 white respondents, which is interesting. So, white individuals have more favorably to keep gun control regulations the same; however, remember it is hard to come to different conclusions due to the small sample size, especially in later years. Other races will not be included in this project due to the lower sample size. 
+
+# Age Group
+```{r, echo=FALSE, output=TRUE, message=FALSE, warning=FALSE}
+ANES_Survey_2 <- ANES_Survey %>%
+  filter(VCF9238 %in% c(1, 2, 3)) %>%         
+  filter(!is.na(VCF9238), !is.na(VCF0102)) %>%   
+  mutate(VCF0102_recode = recode(VCF0102,
+                                `1` = "17 - 24",
+                                `2` = "25 - 34",
+                                `3` = "35 - 44",
+                                `4` = "45 - 54",
+                                `5` = "55 - 64",
+                                `6` = "65 - 74",
+                                `7` = "75 - 99",
+                                .default = "Unknown")) 
+
+ANES_Survey_2 <- ANES_Survey_2 %>%
+  filter(VCF0102 %in% 1:7) %>% 
+  mutate(VCF9238 = recode(VCF9238,
+ "1" = "More Difficult", 
+               "2" = "Keep Same", 
+               "3" = "Make Easier")) %>%
+  rename(GC_Attitudes = VCF9238)
+
+
+
+
+
+ggplot(ANES_Survey_2, aes(x = VCF0102_recode, fill = factor(GC_Attitudes))) +  
+  geom_histogram(stat = "count", position = "stack", color = "white") +  
+  labs(
+    title = "Gun Control Attidues by Age Group",
+    x = "Age Group",
+    y = "Count",
+    fill = "Gun Control Attitudes"
+  ) +
+  theme_minimal(base_size = 15) +
+  scale_fill_brewer(palette = "Set3") + 
+   theme(
+    axis.text.x = element_text(size = 10, angle = 45, hjust = 1)  
+  )
+
+```
+This data is from the ANES survey and is based on their age group categorization. A histogram was chosen because it shows how each age group variation would differ in distribution. There is no relationship between Gun control attitudes and Age. There is more consent since older groups and the youngest groups have the least amount of wanting to make gun control easier. It was hypothesized that older adults would be more likely to have gun control issues made easier, but as said before, that is not the case, and generally, age groups do not define a person's Gun Control Attitudes.
+
+# Gender
+```{r, echo=FALSE, output=TRUE, message=FALSE, warning=FALSE}
+ANES_Survey_2 <- ANES_Survey %>%
+  filter(VCF0104 != 3) %>%  
+  mutate(VCF0104_recoded = case_when(
+    VCF0104 == 1 ~ "Male",
+    VCF0104 == 2 ~ "Female",
+    TRUE ~ NA_character_  
+  ))
+
+ANES_Survey_2 <- ANES_Survey_2 %>%
+  filter(VCF0104_recoded != "Other") %>%  
+  mutate(GC_Attitudes = recode(VCF9238,
+                          "1" = "More Difficult", 
+                          "2" = "Keep Same", 
+                          "3" = "Make Easier")) %>%
+  filter(!is.na(GC_Attitudes)) 
+
+ggplot(ANES_Survey_2, aes(x = GC_Attitudes, fill = VCF0104_recoded)) +  
+  geom_bar(stat = "count", position = "stack", color = "black") +  
+  labs(
+    title = "Gun Control Attitudes by Gender",
+    x = "Gun Control Attitudes",
+    y = "Count",
+    fill = "Gender"
+  ) +
+  theme_minimal(base_size = 15) +
+  scale_fill_brewer(palette = "Set1")
+```
+When Examining the Chart, it is clear that Keeping gun control restriction the same is essentially equal between men and women. However, easing gun restrictions is dominated more by men while making it more difficult for a majority of women in that category. The chart does suggest gender does play a role in determining whether a person is more likely to be for or against gun control. 
+
+# Regions Effects 
+```{r, echo=FALSE, output=TRUE, message=FALSE, warning=FALSE}
+
+ANES_Survey_3 <- ANES_Survey %>% 
+ mutate(GC_Attitudes = recode(VCF9238,
+                          "1" = "More Difficult", 
+                          "2" = "Keep Same", 
+                          "3" = "Make Easier")) %>%
+  filter(!is.na(GC_Attitudes)) 
+
+ANES_Survey_3 <- ANES_Survey_3 %>%
+  filter(GC_Attitudes == "Make Easier", VCF0004 >= 2000, !is.na(VCF0301)) %>%
+  mutate(US_region = case_when(
+    VCF0112 == "1" ~ "Northeast",
+    VCF0112 == "2" ~ "North Central",
+    VCF0112 == "3" ~ "South",
+    VCF0112 == "4" ~ "West",
+    TRUE ~ NA_character_  
+  ))
+  
+
+ggplot(ANES_Survey_3, aes(x = VCF0004, fill = US_region)) +
+  geom_density(alpha = 0.6, position = 'identity', adjust = 1.5) +
+  labs(x = "Year", y = "Making Gun Control Easier", 
+       title = "Making Gun Restriciton Easier by Region") +
+  theme_minimal() +
+  theme(legend.title = element_blank()) +
+  scale_fill_brewer(palette = "Set3")    
+
+```
+It was originally hypothesized that the region in which a person would be a defining factor in favoring loosening or restricting gun control. However, largely, no region maintains a consistently high number of favorably to losing gun control. The reasoning behind this is that it is a substitution for urban vs rural areas since the ANES has not asked this question in the past 2000. While the south and west regions are more in favor, they are not always constantly maintained. The only reason for the total growth in the chart escalating is more people answered this question in the later years of the survey. 
+
+# Intrest in Election 
+```{r, echo=FALSE, output=TRUE, message=FALSE, warning=FALSE}
+
+ANES_Survey_6 <- ANES_Survey %>% 
+ mutate(GC_Attitudes = recode(VCF9238,
+                          "1" = "More Difficult", 
+                          "2" = "Keep Same", 
+                          "3" = "Make Easier")) %>%
+  filter(!is.na(GC_Attitudes)) 
+
+ANES_Survey_6 <- ANES_Survey_6 %>%
+  filter(VCF0004 >= 2000, !is.na(VCF0301)) %>%
+  mutate(Intrest_election = case_when(
+    VCF0310 == "1" ~ "Not Much Intreseted",
+    VCF0310 == "2" ~ "Somewhat Intreseted",
+    VCF0310 == "3" ~ "Very Much Intreseted",
+    TRUE ~ NA_character_  
+  )) %>%
+  filter(!is.na(Intrest_election)) 
+
+ggplot(ANES_Survey_6, aes(x = Intrest_election, fill = factor(VCF9238))) + 
+  geom_bar(position = "dodge", width = 0.7) +  
+  scale_fill_manual(
+    values = c("1" = "lightblue", "2" = "lightpink", "3" = "lightgreen"),
+    labels = c("1" = "More Difficult", "2" = "Keep Same", "3" = "Make Easier") 
+  ) +
+  labs(
+    title = "Interest in the Election and Gun Control Opions", 
+    x = "Interest in Election",  
+    y = "Count",  
+    fill = "Gun Control Attitudes" 
+  ) +
+  theme_minimal()
+
+
+```
+There is not much insight to gain from this chart. It was theorized that those with very much interest would likely be very opinionated when it comes to both making gun control more difficult and making gun control easier; however, this is not the case. The reason for interest being a factor is that those with lots of interest theoretically also have very polarized views on gun control, but this was not proven to be true. This graph follows similar patterns to other charts already used in this project. 
+
+
+
+# Political Party and Making it more Difficult 
+```{r, echo=FALSE, output=TRUE, message=FALSE, warning=FALSE}
+ANES_Survey_10 <- ANES_Survey %>%
+  mutate(ANES_Survey_PGC = factor(VCF0301, 
+                                  levels = 1:7, 
+                                  labels = c("Strong Democrat", "Weak Democrat", 
+                                             "Independent Democrat", "Independent-Independent", 
+                                             "Independent Republican", "Weak Republican", 
+                                             "Strong Republican")))
+
+ANES_Survey_dif <- ANES_Survey_10 %>%
+  filter(VCF9238 == 1, VCF0004 >= 2000, !is.na(ANES_Survey_PGC))
+
+ggplot(ANES_Survey_dif, aes(x = VCF0004, fill = ANES_Survey_PGC)) +
+  geom_density(alpha = 0.6, adjust = 1.5, position = "identity") +  
+  labs(x = "Year", y = "Density", 
+       title = "Political Ideology Related to Wanting More Gun Control") +
+  theme_minimal() +
+  theme(legend.title = element_blank())
+
+
+```
+This chart looks at the political ideology of respondents who only strengthen gun restrictions. When reading this graph, focus on where the highest peaks are in each respective year. Specifically, looking at the early 2000, 's mostly an independent issue, and by the time we get to 2020, it will be a strong democrat issue. This gives credence to the idea that gun control opinions are mainly influenced by what political party a person identifies with. 
+
+# Political Party and Keeping the Same
+```{r, echo=FALSE, output=TRUE, message=FALSE, warning=FALSE}
+ANES_Survey_same <- ANES_Survey_10  %>%
+  filter(VCF9238 == 2, VCF0004 >= 2000, !is.na(ANES_Survey_PGC))
+
+
+
+ggplot(ANES_Survey_same, aes(x = VCF0004, fill = ANES_Survey_PGC)) +
+  geom_density(alpha = 0.6, adjust = 1.5, position = "identity") +
+  labs(x = "Year", y = "Density", 
+       title = "Political Ideology Related to Wanting Gun Control to Stay the Same") +
+  theme_minimal() +
+  theme(legend.title = element_blank())
+```
+This chart examines the political ideologies of respondents who advocate for keeping gun restrictions the same. When examining this graph, focus on where the highest peaks are in each respective year. As the chart shows, in 2000, wanting to keep gun restrictions the same was largely an independent/democrat leaning issue up until 2010 when there was a rise in democrats wanting to keep gun restrictions the same. In 2020, weak Republicans championed this issue with some independent support. 
+
+
+# Politcal Party and making it easier 
+```{r, echo=FALSE, output=TRUE, message=FALSE, warning=FALSE}
+
+
+
+ANES_Survey_easy <- ANES_Survey_10 %>%
+  filter(VCF9238 == 3, VCF0004 >= 2000, !is.na(ANES_Survey_PGC))
+
+
+
+ggplot(ANES_Survey_easy, aes(x = VCF0004, fill = ANES_Survey_PGC)) +
+  geom_density(alpha = 0.6, position = 'identity', adjust = 1.5) +
+  labs(x = "Year", y = "Density", 
+       title = "Political Ideology Related to Wanting Less Gun Control") +
+  theme_minimal() +
+  theme(legend.title = element_blank())
+
+```
+
+This chart looks at the political ideology of respondents who only want to loosen gun restrictions. When reading this graph, focus on where the highest peaks are in each respective year. Also, keep in mind how many more people wanted gun control to be less restrictive, very few in 2000, and a higher and higher amount for lessening restrictions. Surprising results as most voters who wanted to make gun restrictions easier initially in the early 2000s were Independent Democrats. In the 2000s, it was an independent issue up until 2015, when it became a largely strong Republican issue, with Independents becoming less favorable to loser gun restrictions. There is some evidence of politicization of this issue. One way both visualizations are intertwined is that both show changes from 2015 opinions about gun restrictions to 2020 opinions. This will be an area to monitor more closely to see more changes in trends.
+
+# Shiny Application 
+
+Link: https://diego-sanchez10.shinyapps.io/FINAL_ED_GCA/
+
+Explanation of the figure:
+The shiny figure is intended to show the impact education has on a voter's gun control attitudes. The Shiny application can change based on year so that a person can reduce the sample size to voters only asked in; for example, instead of 2000-2020, one can reduce the size to 2016 to see the difference between years and how gun control attitudes change through the years. Also, being able to select certain variables, like only looking at those that want to make gun control more difficult, is informative from this chart. 
+The most interesting insight comes from the year range selector. If we use the scale and scale the year to only 2016-2020, we can see that for noncollege-educated groups, keeping gun control regulations the same became the principal opinion. If compared to the other years, surveys from 2016-2020 also had the most participants, so it is also informative that more people are willing to answer and have an option. This also gives more credence to the partnership effect that this issue has. More people answered these questions when gun deaths rose at higher rates but were slightly less willing to restrict gun control compared to years with lower violence rates. The level of detail one can use the App for can aid in understanding what drives gun control opinions. 
+
+
+# Dashboard 
+Link: https://diego-sanchez10.shinyapps.io/Dashboard_GC/#section-page-1 
+
+Explanation of the figure:
+On the first page of the dashboard, we have the top two charts to show the number of deaths and voter attitudes towards gun control, both from 2000-2020. This is the top part for people to understand the main topic under exploration. The other charts are meant to show the effects. The bottom two charts are bar graphs and histograms, respectively. The bar graph shows how income groups affect control attitudes, and the same is true for the histogram but instead of income groups. This is gender. Gender is one of the only factors that significantly affect gun control attitudes. The most interesting part of the dashboard is on the second page, which shows the three charts used for gun control attitudes compared to political ideology. The three attitudes can be selected for someone to compare easily between each chart and the difference in when political ideology dominated one type of attitude. 
+
+# Conclusion
+The evidence from the charts indicates that there is not much of a relationship between demographic characteristics and attitudes toward gun control, with the slight exception of gender. Specifically, when talking about gender, there is some relationship between men being less likely to favor restrictive gun control while women favor more gun control. Besides gender, the other factor influencing gun control attitudes is political ideology. The three different density plots show the political changes through the years in how gun control attitudes change. This is even more important since the opinions towards gun control have increased in volume through the years. Up until 2012, keeping gun restrictions the same was largely a Democrat issue and based on the chart, was not something that Democrats wanted to change. This is further evident when looking at making gun restriction more difficult, especially in 2016 - 2020, with the amount of Democrats wanting more gun control quickly increasing. As for wanting more gun control, this is further proof this is becoming a partisan issue; in 2020 the number of Republicans wanting less gun control became much higher compared to previous years. 
+This gives context that most people's gun control opinions generally do not change very much, even with higher death rates. Comparing the first two charts, more people are opposed to the issue, but the general attitudes appear to barely shift year after year, especially after 2012. So, while this is a more controversial topic, it is not a topic that generally changes attitudes within this time frame. When examining the Shiny plot of education, if we put the setting to 2016 to 2020, then we are able to see besides "College or advanced degree," all other education sectors get close between keeping gun control the same and making gun control more difficult. It is hard to say what this means, but this gives further evidence to the second chart that through the years, gun control attitudes have shifted closer, with more people not wanting to change current gun control laws. Now, this is isolated to only a few recent years, and the attitudes, in general, do not change drastically, but there is a difference, and despite a rise in deaths throughout the United States, attitudes have slightly shifted towards not wanting to restrict guns. Now, when factoring in race, the ANES does not have very many non-white participants, so creating charts and gathering insights from these groups would not be very meaningful. Race and gun control attitudes are also heavily studied. 
+Any policy to further influence gun control is going to need to make appeals based on gender as well as the obvious political appeals and potential pushback if limiting gun control is the objective. If loosening gun control is the goal, there is less support for this, but mainly, gender-based appeal would be needed and an appeal to mostly Republicans with pushback from Democrats. According to the project, determining if people in different wealth groups have different opinions on gun control has not proven to be the case. More charts isolating some years may provide other information and confirm findings that attitudes are getting less reactive toward gun control. Further testing could help prove this, but the initial question about the project has not been confirmed. 
+
+
